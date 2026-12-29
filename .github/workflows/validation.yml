@@ -35,6 +35,8 @@ jobs:
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory
+            export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
             python3 scripts/version.py check --base="$PR_BASE" --title="$PR_TITLE"
           else
             python3 scripts/version.py check
