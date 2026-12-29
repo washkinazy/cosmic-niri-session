@@ -15,6 +15,22 @@ On systemd, the launcher stops desktop portal services left running by a previou
 
 ## Install and log in
 
+### Fedora RPM
+
+On Fedora 44, Fedora 45, or Rawhide, enable the COPR and install the package.
+
+```sh
+sudo dnf copr enable washkinazy/cosmic-niri-session
+sudo dnf install cosmic-niri-session
+```
+
+The RPM installs the launcher in `/usr/bin` and the session entry in
+`/usr/share/wayland-sessions`. If you previously installed this module from
+source with the default prefix, run `sudo just uninstall` from the checkout
+to remove that copy from `/usr/local`.
+
+### From source
+
 Run from this directory.
 
 ```sh
@@ -34,7 +50,9 @@ Use Niri’s configured quit binding or run `niri msg action quit` to end the se
 
 ## Uninstall
 
-Run `sudo just uninstall` from this directory. If you installed with a custom prefix, pass the same arguments to `uninstall`.
+For the RPM, run `sudo dnf remove cosmic-niri-session`. For a source install,
+run `sudo just uninstall` from this directory. Pass the same prefix if you
+used a custom one.
 
 ## License
 

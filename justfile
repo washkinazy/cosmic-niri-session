@@ -31,3 +31,25 @@ install rootdir="" prefix="/usr/local":
 
 uninstall rootdir="" prefix="/usr/local":
     rm -f -- "$1${2%/}/share/wayland-sessions/cosmic-niri.desktop" "$1${2%/}/bin/start-cosmic-niri"
+
+# Prepare the package version for the pull request title.
+prepare-pr title:
+    git fetch origin main
+    python3 scripts/version.py prepare --base=origin/main --title="$1"
+
+# Fast-forward local main and fetch release tags.
+sync-main:
+    git switch main
+    git pull --ff-only --tags origin main
+
+# Build source and binary RPMs from the files in this checkout.
+rpm output:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    topdir=$(realpath -m -- "$1")
+    version=$(python3 scripts/version.py check)
+    archive="cosmic-niri-session-$version"
+    mkdir -p "$topdir/SOURCES" "$topdir/tmp"
+    tar --transform="s|^|$archive/|" -czf "$topdir/SOURCES/$archive.tar.gz" \
+        LICENSE README.md start-cosmic-niri cosmic-niri.desktop.in
+    rpmbuild -ba --define "_topdir $topdir" --define "_tmppath $topdir/tmp" packaging/cosmic-niri-session.spec
