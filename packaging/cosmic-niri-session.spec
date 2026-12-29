@@ -1,5 +1,5 @@
 Name:           cosmic-niri-session
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        COSMIC desktop session using the Niri compositor
 License:        GPL-3.0-only
@@ -16,7 +16,7 @@ Requires:       /usr/bin/dbus-run-session
 Requires:       /usr/bin/dbus-update-activation-environment
 
 %description
-Adds the Cosmic Niri Session option to Wayland display managers. Niri
+Adds the COSMIC: Niri Session option to Wayland display managers. Niri
 handles windows and workspaces while cosmic-session starts the COSMIC
 desktop components.
 

@@ -22,7 +22,7 @@ install rootdir="" prefix="/usr/local":
     install -Dm0755 start-cosmic-niri "$rootdir$launcher"
     printf 'Ensuring the Wayland session directory exists at %s\n' "$sessions"
     install -d "$sessions"
-    printf 'Writing the Cosmic Niri Session login entry to %s\n' "$entry"
+    printf 'Writing the "COSMIC: Niri Session" login entry to %s\n' "$entry"
     printf '  The login manager will run %s\n' "$launcher"
     sed "s|@PREFIX@|$prefix|g" cosmic-niri.desktop.in > "$entry"
     printf 'Setting login entry permissions to 0644\n'
