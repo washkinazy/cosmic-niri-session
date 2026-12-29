@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Cosmic Niri Session
+Comment=Run the COSMIC desktop with the Niri compositor
+Exec=@PREFIX@/bin/start-cosmic-niri
+TryExec=@PREFIX@/bin/start-cosmic-niri
+Type=Application

@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+
+SOCKET_VARIABLES = ("WAYLAND_DISPLAY", "NIRI_SOCKET", "DISPLAY")
+MAX_FRAME = 65535
+STARTUP_TIMEOUT = 20
+
+
+def launch(script):
+    for program in ("cosmic-session", "niri"):
+        if shutil.which(program) is None:
+            raise RuntimeError(f"{program} is required and must be on PATH")
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
+    if not runtime.is_absolute() or not runtime.is_dir():
+        raise RuntimeError("XDG_RUNTIME_DIR must point to the login session's runtime directory")
+
+    os.environ.update(
+        XDG_CURRENT_DESKTOP="niri",
+        XDG_SESSION_DESKTOP="cosmic-niri",
+        XDG_SESSION_TYPE="wayland",
+        # Keep cosmic-session from importing a previous compositor's NIRI_SOCKET
+        # from systemd and applying it after the readiness message.
+        NIRI_SOCKET="",
+    )
+    os.environ.setdefault("XCURSOR_THEME", "Cosmic")
+
+    command = ["cosmic-session", script, "--compositor"]
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        bus = runtime / "bus"
+        if bus.is_socket():
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
+        else:
+            command = ["dbus-run-session", "--", *command]
+    os.execvp(command[0], command)
+
+
+def report_ready(address):
+    variables = {key: os.environ[key] for key in SOCKET_VARIABLES if os.environ.get(key)}
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+        notify.sendto(json.dumps(variables).encode(), address)
+
+
+def wait_for_ready(notify, niri):
+    deadline = time.monotonic() + STARTUP_TIMEOUT
+    notify.settimeout(0.25)
+    while time.monotonic() < deadline:
+        if niri.poll() is not None:
+            raise RuntimeError(f"Niri exited before reporting readiness (status {niri.returncode})")
+        try:
+            variables = json.loads(notify.recv(MAX_FRAME))
+        except socket.timeout:
+            continue
+        if not all(variables.get(key) for key in ("WAYLAND_DISPLAY", "NIRI_SOCKET")):
+            raise RuntimeError("Niri did not report both its Wayland and IPC sockets")
+        return variables
+    raise RuntimeError("Timed out waiting for Niri to report readiness")
+
+
+def update_activation_environment(variables):
+    activation = variables | {
+        key: os.environ[key]
+        for key in ("XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "XDG_SESSION_TYPE")
+    }
+    command = ["dbus-update-activation-environment", "--systemd"]
+    command.extend(f"{key}={value}" for key, value in activation.items())
+    try:
+        subprocess.run(command, check=True, timeout=5, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"cosmic-niri-session: could not update activation environment: {error}", file=sys.stderr)
+        return False
+    return True
+
+
+def refresh_portals():
+    # The user manager can outlive a graphical login. Drop any portal processes
+    # from the previous display so D-Bus activates them with the new environment.
+    systemctl = shutil.which("systemctl")
+    if systemctl is None:
+        return
+    command = [
+        systemctl, "--user", "stop",
+        "xdg-desktop-portal*.service",
+        "plasma-xdg-desktop-portal*.service",
+        "org.freedesktop.impl.portal.desktop.*.service",
+    ]
+    try:
+        subprocess.run(command, check=True, timeout=5, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"cosmic-niri-session: could not refresh desktop portals: {error}", file=sys.stderr)
+
+
+def clear_systemd_sockets(variables):
+    command = ["systemctl", "--user"]
+    try:
+        environment = subprocess.run(
+            [*command, "show-environment"], capture_output=True, text=True, timeout=3
+        )
+        lines = environment.stdout.splitlines()
+        if f"NIRI_SOCKET={variables['NIRI_SOCKET']}" in lines:
+            names = [key for key, value in variables.items() if f"{key}={value}" in lines]
+            subprocess.run([*command, "unset-environment", *names], check=True, timeout=3)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"cosmic-niri-session: could not clear socket variables: {error}", file=sys.stderr)
+
+
+def run_compositor(script):
+    fd = int(os.environ.pop("COSMIC_SESSION_SOCK"))
+    if fd < 3 or not stat.S_ISSOCK(os.fstat(fd).st_mode):
+        raise RuntimeError("COSMIC_SESSION_SOCK is not an inherited socket")
+    os.set_inheritable(fd, False)
+    with socket.socket(fileno=fd) as session:
+        if session.family != socket.AF_UNIX or session.type != socket.SOCK_STREAM:
+            raise RuntimeError("COSMIC_SESSION_SOCK is not a Unix stream")
+
+        # Keep the COSMIC descriptor out of Niri and its clients. The CLI
+        # startup command reports readiness over a private, short-lived socket.
+        with tempfile.TemporaryDirectory(prefix="cosmic-niri-", dir=os.environ["XDG_RUNTIME_DIR"]) as directory:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+                address = str(Path(directory) / "ready")
+                notify.bind(address)
+                with subprocess.Popen(["niri", "--", script, "--ready", address]) as niri:
+                    def forward_signal(signum, _frame):
+                        niri.send_signal(signum)
+
+                    for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                        signal.signal(signum, forward_signal)
+
+                    variables = {}
+                    try:
+                        variables = wait_for_ready(notify, niri)
+                        notify.close()
+                        Path(address).unlink()
+                        payload = json.dumps({"message": "set_env", "variables": variables}).encode()
+                        if len(payload) > MAX_FRAME:
+                            raise RuntimeError("Niri environment exceeds the COSMIC IPC frame size")
+                        if update_activation_environment(variables):
+                            refresh_portals()
+                        session.sendall(struct.pack("=H", len(payload)) + payload)
+                        status = niri.wait()
+                        return status if status >= 0 else 128 - status
+                    finally:
+                        if niri.poll() is None:
+                            niri.terminate()
+                            try:
+                                niri.wait(timeout=5)
+                            except subprocess.TimeoutExpired:
+                                niri.kill()
+                                niri.wait()
+                        if variables:
+                            clear_systemd_sockets(variables)
+
+
+def main():
+    script = str(Path(__file__).resolve())
+    arguments = sys.argv[1:]
+    if not arguments:
+        launch(script)
+    elif arguments == ["--compositor"]:
+        return run_compositor(script)
+    elif len(arguments) == 2 and arguments[0] == "--ready":
+        report_ready(arguments[1])
+    else:
+        raise RuntimeError("usage: start-cosmic-niri")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, KeyError, ValueError, RuntimeError) as error:
+        print(f"cosmic-niri-session: {error}", file=sys.stderr)
+        sys.exit(1)
