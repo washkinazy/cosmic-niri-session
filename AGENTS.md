@@ -2,27 +2,24 @@
 
 `start-cosmic-niri` launches the session and hands Niri's environment to COSMIC.
 `cosmic-niri.desktop.in` is the display-manager entry used by both the source
-installer and the RPM. The package spec in `packaging/` owns the release version.
+installer and the RPM. Release Please synchronizes `VERSION` and the package spec.
 
 ## Branch and review workflow
 
 1. Start each change on a feature branch. Use `codex/` for agent-created branches.
-2. Choose the PR title and run `just prepare-pr 'PR title'` before testing.
-   A `feat:` or `feat(scope):` title advances the minor version. An ordinary
-   title advances the patch. Use `release: vX.0.0` for an explicitly requested
-   major release. Include the spec version change in the PR.
-3. Run `just check` and `just rpm /tmp/cosmic-niri-rpm`. For session changes,
-   verify compositor startup and shutdown in an isolated session. Review the
-   diff and record checks and any verification limits.
-4. Push the branch and open a draft PR targeting `main`. Summarize the change
-   and checks there. Keep review handoffs in chat.
-5. Mark the PR ready after review. Merge through GitHub only when **RPM
-   validation** and any required reviews pass for the current head. Use
-   `gh pr merge --match-head-commit` when merging with the CLI. If `main`
-   advances, update the branch, prepare the version again and rerun validation.
-6. After merge, run `just sync-main`. The validated commit publishes its
-   version tag and GitHub release, then submits that tag to COPR. Check all
-   configured chroots before reporting a release as available.
+2. Use a Conventional Commit title. Release Please updates the package versions
+   in its generated release PR.
+3. Run `just check` and `just rpm /tmp/cosmic-niri-rpm`. For changes to the
+   session or applet behavior, verify the affected behavior in an isolated
+   COSMIC session on Niri and record any validation limits.
+4. Open a draft PR against `main` with the change summary and checks. Review
+   the diff and mark the PR ready after validation of the current head.
+5. Ready owner PRs merge automatically after
+   **RPM validation** passes. For a manual merge, use
+   `gh pr merge --squash --match-head-commit` with the checked head commit.
+6. Run `just sync-main` after merging. Verify the generated release PR,
+   release tag, and COPR submission. Check each chroot before reporting
+   an RPM as available.
 
 ## Session and packaging conventions
 

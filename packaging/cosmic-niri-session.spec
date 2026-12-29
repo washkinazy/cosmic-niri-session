@@ -1,5 +1,7 @@
 Name:           cosmic-niri-session
+# x-release-please-start-version
 Version:        0.1.1
+# x-release-please-end
 Release:        1%{?dist}
 Summary:        COSMIC desktop session using the Niri compositor
 License:        GPL-3.0-only

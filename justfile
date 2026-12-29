@@ -32,11 +32,6 @@ install rootdir="" prefix="/usr/local":
 uninstall rootdir="" prefix="/usr/local":
     rm -f -- "$1${2%/}/share/wayland-sessions/cosmic-niri.desktop" "$1${2%/}/bin/start-cosmic-niri"
 
-# Prepare the package version for the pull request title.
-prepare-pr title:
-    git fetch origin main
-    python3 scripts/version.py prepare --base=origin/main --title="$1"
-
 # Fast-forward local main and fetch release tags.
 sync-main:
     git switch main
