@@ -14,7 +14,7 @@ After merging, run `just sync-main`.
 
 ## Fedora builds
 
-A validated merge to `main` publishes a GitHub release and submits its tag
+Merging the generated release PR publishes a GitHub release and submits its tag
 to COPR for Fedora 44, Fedora 45, and Rawhide (x86_64). The workflow reads the
 complete COPR API configuration from the `COPR_CONFIG` Actions secret.
 [Cosmic Niri Session COPR builds](https://copr.fedorainfracloud.org/coprs/washkinazy/cosmic-niri-session/builds/)
