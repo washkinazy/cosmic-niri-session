@@ -1,6 +1,6 @@
 # Cosmic Niri Session
 
-Adds a **Cosmic Niri Session** login option. Niri manages windows, workspaces, and keybindings. COSMIC starts and manages its desktop components through `cosmic-session`.
+Adds a **COSMIC: Niri Session** login option. Niri manages windows, workspaces, and keybindings. COSMIC starts and manages its desktop components through `cosmic-session`.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ just check
 sudo just install
 ```
 
-Log out and choose **Cosmic Niri Session** from the display manager's session menu. The default install uses `/usr/local/bin` and `/usr/local/share/wayland-sessions`. The old **COSMIC on niri** entry from `cosmic-ext-extra-sessions` uses a separate file, typically `/usr/local/share/wayland-sessions/cosmic-ext-niri.desktop`.
+Log out and choose **COSMIC: Niri Session** from the display manager's session menu. The default install uses `/usr/local/bin` and `/usr/local/share/wayland-sessions`. The old **COSMIC on niri** entry from `cosmic-ext-extra-sessions` uses a separate file, typically `/usr/local/share/wayland-sessions/cosmic-ext-niri.desktop`.
 
 For packaging, `just install /tmp/stage /usr` stages both files with the final executable path in the session entry. To update a previous install in `/usr`, run `sudo just install "" /usr`.
 
