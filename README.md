@@ -48,6 +48,19 @@ Niri reads its usual config, including the `NIRI_CONFIG` override. The launcher 
 
 Use Niri’s configured quit binding or run `niri msg action quit` to end the session. COSMIC features that depend on compositor-specific Wayland protocols may have limited functionality.
 
+### Idle display power, locking, and suspend
+
+With Niri 26.04 and COSMIC Idle 1.12, the idle daemon exits before registering
+its timers and `cosmic-session` keeps restarting it. The display-off and suspend
+timeouts in COSMIC Settings therefore have no effect, and automatic locking
+after display-off never runs. [COSMIC Idle startup and timers](https://github.com/pop-os/cosmic-idle/blob/epoch-1.12.0/src/main.rs#L131-L290)
+
+Niri 26.04 provides Wayland idle notifications. COSMIC Idle also requires
+`zwlr_output_power_manager_v1` to switch displays off and
+`wp_single_pixel_buffer_manager_v1` for the fade. Niri 26.04 exposes neither.
+The open per-output power control PR would address the display power
+requirement. Single-pixel buffers would still need support. [Niri PR #3192](https://github.com/niri-wm/niri/pull/3192)
+
 ## Uninstall
 
 For the RPM, run `sudo dnf remove cosmic-niri-session`. For a source install,
