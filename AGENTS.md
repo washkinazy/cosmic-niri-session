@@ -21,6 +21,10 @@ installer and the RPM. Release Please synchronizes `VERSION` and the package spe
    release tag, and COPR submission. Check each chroot before reporting
    an RPM as available.
 
+Markdown-only PRs use a lightweight diff check for auto-merge. Skip local build
+and test commands for these PRs. Markdown-only pushes to main skip Release
+Please and COPR.
+
 ## Session and packaging conventions
 
 - Keep the source installer and RPM entry aligned. The RPM installs into
